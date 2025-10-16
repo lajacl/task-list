@@ -15,6 +15,7 @@ class MyApp extends StatelessWidget {
         colorScheme: ColorScheme.fromSeed(seedColor: Colors.deepPurple),
       ),
       home: const TaskListScreen(title: 'Task List'),
+      debugShowCheckedModeBanner: false,
     );
   }
 }
@@ -29,6 +30,15 @@ class TaskListScreen extends StatefulWidget {
 }
 
 class _TaskListScreenState extends State<TaskListScreen> {
+  late final TextEditingController _textInputController =
+      TextEditingController();
+
+  @override
+  void dispose() {
+    _textInputController.dispose();
+    super.dispose();
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -37,9 +47,17 @@ class _TaskListScreenState extends State<TaskListScreen> {
         title: Text(widget.title),
       ),
       body: Center(
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.start,
-          children: <Widget>[],
+        child: Padding(
+          padding: EdgeInsets.all(20),
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.start,
+            children: <Widget>[
+              TextField(
+                controller: _textInputController,
+                decoration: InputDecoration(labelText: 'Enter a new task'),
+              ),
+            ],
+          ),
         ),
       ),
     );
