@@ -30,12 +30,25 @@ class TaskListScreen extends StatefulWidget {
 }
 
 class _TaskListScreenState extends State<TaskListScreen> {
-  late final TextEditingController _textInputController =
+  late final TextEditingController _textEditingController =
       TextEditingController();
+  List<Map<String, Object>> taskList = [
+    {'name': 'wash car', 'isComplete': false},
+  ];
+
+  void _addTask(String task) {
+    String trimmedTask = task.trim();
+    if (trimmedTask.isNotEmpty) {
+      setState(() {
+        taskList.add({'name': trimmedTask, 'isComplete': false});
+        _textEditingController.clear();
+      });
+    }
+  }
 
   @override
   void dispose() {
-    _textInputController.dispose();
+    _textEditingController.dispose();
     super.dispose();
   }
 
@@ -52,9 +65,22 @@ class _TaskListScreenState extends State<TaskListScreen> {
           child: Column(
             mainAxisAlignment: MainAxisAlignment.start,
             children: <Widget>[
-              TextField(
-                controller: _textInputController,
-                decoration: InputDecoration(labelText: 'Enter a new task'),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Expanded(
+                    child: TextField(
+                      controller: _textEditingController,
+                      decoration: InputDecoration(
+                        labelText: 'Enter a new task',
+                      ),
+                    ),
+                  ),
+                  ElevatedButton(
+                    onPressed: () => _addTask(_textEditingController.text),
+                    child: Text('Add'),
+                  ),
+                ],
               ),
             ],
           ),
