@@ -32,18 +32,30 @@ class TaskListScreen extends StatefulWidget {
 class _TaskListScreenState extends State<TaskListScreen> {
   late final TextEditingController _textEditingController =
       TextEditingController();
-  List<Map<String, Object>> taskList = [
-    {'name': 'wash car', 'isComplete': false},
+  final List<Map<String, Object>> _taskList = [
+    {'name': 'wash car', 'isCompleted': false},
   ];
 
   void _addTask(String task) {
     String trimmedTask = task.trim();
     if (trimmedTask.isNotEmpty) {
       setState(() {
-        taskList.add({'name': trimmedTask, 'isComplete': false});
+        _taskList.add({'name': trimmedTask, 'isCompleted': false});
         _textEditingController.clear();
       });
     }
+  }
+
+  void _onCheckedChanged(int index, bool? value) {
+    setState(() {
+      _taskList[index]['isCompleted'] = value ?? false;
+    });
+  }
+
+  void _deleteTask(int index) {
+    setState(() {
+      _taskList.removeAt(index);
+    });
   }
 
   @override
@@ -60,12 +72,12 @@ class _TaskListScreenState extends State<TaskListScreen> {
         title: Text(widget.title),
       ),
       body: Center(
-        child: Padding(
-          padding: EdgeInsets.all(20),
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.start,
-            children: <Widget>[
-              Row(
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.start,
+          children: <Widget>[
+            Padding(
+              padding: EdgeInsets.symmetric(vertical: 20, horizontal: 40),
+              child: Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
                   Expanded(
@@ -76,14 +88,35 @@ class _TaskListScreenState extends State<TaskListScreen> {
                       ),
                     ),
                   ),
+                  SizedBox(width: 40),
                   ElevatedButton(
                     onPressed: () => _addTask(_textEditingController.text),
                     child: Text('Add'),
                   ),
                 ],
               ),
-            ],
-          ),
+            ),
+            SizedBox(height: 20),
+            Expanded(
+              child: ListView.builder(
+                itemCount: _taskList.length,
+                itemBuilder: (BuildContext context, int index) {
+                  return ListTile(
+                    leading: Checkbox(
+                      value: _taskList[index]['isCompleted'] as bool,
+                      onChanged: (bool? value) =>
+                          _onCheckedChanged(index, value),
+                    ),
+                    title: Text(_taskList[index]['name'].toString()),
+                    trailing: IconButton(
+                      onPressed: () => _deleteTask(index),
+                      icon: Icon(Icons.delete),
+                    ),
+                  );
+                },
+              ),
+            ),
+          ],
         ),
       ),
     );
