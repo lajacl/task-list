@@ -1,5 +1,15 @@
 import 'package:flutter/material.dart';
 
+enum Priority {
+  low(label: 'Low'),
+  medium(label: 'Medium'),
+  high(label: 'High');
+
+  const Priority({required this.label});
+
+  final String label;
+}
+
 void main() {
   runApp(const MyApp());
 }
@@ -30,17 +40,21 @@ class TaskListScreen extends StatefulWidget {
 }
 
 class _TaskListScreenState extends State<TaskListScreen> {
-  late final TextEditingController _textEditingController =
-      TextEditingController();
+  final TextEditingController _textEditingController = TextEditingController();
   final List<Map<String, Object>> _taskList = [
-    {'name': 'wash car', 'isCompleted': false},
+    {'name': 'wash car', 'isCompleted': false, 'priority': Priority.low},
   ];
+  Priority _priority = Priority.low;
 
   void _addTask(String task) {
     String trimmedTask = task.trim();
     if (trimmedTask.isNotEmpty) {
       setState(() {
-        _taskList.add({'name': trimmedTask, 'isCompleted': false});
+        _taskList.add({
+          'name': trimmedTask,
+          'isCompleted': false,
+          'priority': _priority,
+        });
         _textEditingController.clear();
       });
     }
@@ -56,6 +70,20 @@ class _TaskListScreenState extends State<TaskListScreen> {
     setState(() {
       _taskList.removeAt(index);
     });
+  }
+
+  void _setPriority(Priority? newPriority) {
+    setState(() {
+      _priority = newPriority ?? Priority.low;
+    });
+  }
+
+  void _updatePriority(int index, Priority? newPriority) {
+    if (newPriority != null) {
+      setState(() {
+        _taskList[index]['priority'] = newPriority;
+      });
+    }
   }
 
   @override
@@ -79,6 +107,7 @@ class _TaskListScreenState extends State<TaskListScreen> {
               padding: EdgeInsets.symmetric(vertical: 20, horizontal: 40),
               child: Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                spacing: 20,
                 children: [
                   Expanded(
                     child: TextField(
@@ -88,7 +117,17 @@ class _TaskListScreenState extends State<TaskListScreen> {
                       ),
                     ),
                   ),
-                  SizedBox(width: 40),
+                  DropdownButton(
+                    value: _priority,
+                    onChanged: (Priority? newPriority) =>
+                        _setPriority(newPriority),
+                    items: Priority.values.map((Priority priority) {
+                      return DropdownMenuItem(
+                        value: priority,
+                        child: Text(priority.label),
+                      );
+                    }).toList(),
+                  ),
                   ElevatedButton(
                     onPressed: () => _addTask(_textEditingController.text),
                     child: Text('Add'),
@@ -107,7 +146,26 @@ class _TaskListScreenState extends State<TaskListScreen> {
                       onChanged: (bool? value) =>
                           _onCheckedChanged(index, value),
                     ),
-                    title: Text(_taskList[index]['name'].toString()),
+                    title: Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      spacing: 20,
+                      children: [
+                        Expanded(
+                          child: Text(_taskList[index]['name'].toString()),
+                        ),
+                        DropdownButton<Priority>(
+                          value: _taskList[index]['priority'] as Priority,
+                          onChanged: (Priority? newPriority) =>
+                              _updatePriority(index, newPriority),
+                          items: Priority.values.map((Priority priority) {
+                            return DropdownMenuItem(
+                              value: priority,
+                              child: Text(priority.label),
+                            );
+                          }).toList(),
+                        ),
+                      ],
+                    ),
                     trailing: IconButton(
                       onPressed: () => _deleteTask(index),
                       icon: Icon(Icons.delete),
