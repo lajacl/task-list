@@ -10,6 +10,14 @@ enum Priority {
   final String label;
 }
 
+class Task {
+  Task({required this.name, required this.isCompleted, required this.priority});
+
+  final String name;
+  bool isCompleted;
+  Priority priority;
+}
+
 void main() {
   runApp(const MyApp());
 }
@@ -41,20 +49,17 @@ class TaskListScreen extends StatefulWidget {
 
 class _TaskListScreenState extends State<TaskListScreen> {
   final TextEditingController _textEditingController = TextEditingController();
-  final List<Map<String, Object>> _taskList = [
-    {'name': 'wash car', 'isCompleted': false, 'priority': Priority.low},
-  ];
+  final List<Task> _taskList = [];
   Priority _priority = Priority.low;
 
   void _addTask(String task) {
     String trimmedTask = task.trim();
     if (trimmedTask.isNotEmpty) {
       setState(() {
-        _taskList.add({
-          'name': trimmedTask,
-          'isCompleted': false,
-          'priority': _priority,
-        });
+        _taskList.add(
+          Task(name: trimmedTask, isCompleted: false, priority: _priority),
+        );
+        _sortTasks();
         _textEditingController.clear();
       });
     }
@@ -62,7 +67,7 @@ class _TaskListScreenState extends State<TaskListScreen> {
 
   void _onCheckedChanged(int index, bool? value) {
     setState(() {
-      _taskList[index]['isCompleted'] = value ?? false;
+      _taskList[index].isCompleted = value ?? false;
     });
   }
 
@@ -81,9 +86,15 @@ class _TaskListScreenState extends State<TaskListScreen> {
   void _updatePriority(int index, Priority? newPriority) {
     if (newPriority != null) {
       setState(() {
-        _taskList[index]['priority'] = newPriority;
+        _taskList[index].priority = newPriority;
       });
     }
+  }
+
+  void _sortTasks() {
+    _taskList.sort(
+      (task1, task2) => task2.priority.index.compareTo(task1.priority.index),
+    );
   }
 
   @override
@@ -142,7 +153,7 @@ class _TaskListScreenState extends State<TaskListScreen> {
                 itemBuilder: (BuildContext context, int index) {
                   return ListTile(
                     leading: Checkbox(
-                      value: _taskList[index]['isCompleted'] as bool,
+                      value: _taskList[index].isCompleted,
                       onChanged: (bool? value) =>
                           _onCheckedChanged(index, value),
                     ),
@@ -150,11 +161,9 @@ class _TaskListScreenState extends State<TaskListScreen> {
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       spacing: 20,
                       children: [
-                        Expanded(
-                          child: Text(_taskList[index]['name'].toString()),
-                        ),
+                        Expanded(child: Text(_taskList[index].name.toString())),
                         DropdownButton<Priority>(
-                          value: _taskList[index]['priority'] as Priority,
+                          value: _taskList[index].priority,
                           onChanged: (Priority? newPriority) =>
                               _updatePriority(index, newPriority),
                           items: Priority.values.map((Priority priority) {
