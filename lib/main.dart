@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:hive_flutter/hive_flutter.dart';
+import 'package:task_list/task.dart';
 
 enum Priority {
   low(label: 'Low'),
@@ -10,15 +12,11 @@ enum Priority {
   final String label;
 }
 
-class Task {
-  Task({required this.name, required this.isCompleted, required this.priority});
-
-  final String name;
-  bool isCompleted;
-  Priority priority;
-}
-
-void main() {
+void main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  await Hive.initFlutter();
+  Hive.registerAdapter(TaskAdapter());
+  await Hive.openBox<Task>('taskBox');
   runApp(TaskListScreen());
 }
 
@@ -30,33 +28,14 @@ class TaskListScreen extends StatefulWidget {
 }
 
 class _TaskListScreenState extends State<TaskListScreen> {
+  var box = Hive.box<Task>('taskBox');
   final TextEditingController _textEditingController = TextEditingController();
-  final List<Task> _taskList = [];
   Priority _priority = Priority.low;
   bool isLightTheme = true;
 
-  void _addTask(String task) {
-    String trimmedTask = task.trim();
-    if (trimmedTask.isNotEmpty) {
-      setState(() {
-        _taskList.add(
-          Task(name: trimmedTask, isCompleted: false, priority: _priority),
-        );
-        _sortTasks();
-        _textEditingController.clear();
-      });
-    }
-  }
-
-  void _onCheckedChanged(int index, bool? value) {
+  void _toggleTheme() {
     setState(() {
-      _taskList[index].isCompleted = value ?? false;
-    });
-  }
-
-  void _deleteTask(int index) {
-    setState(() {
-      _taskList.removeAt(index);
+      isLightTheme = !isLightTheme;
     });
   }
 
@@ -66,29 +45,33 @@ class _TaskListScreenState extends State<TaskListScreen> {
     });
   }
 
-  void _updatePriority(int index, Priority? newPriority) {
-    if (newPriority != null) {
-      setState(() {
-        _taskList[index].priority = newPriority;
-      });
+  void _addTask() async {
+    String trimmedTask = _textEditingController.text.trim();
+    if (trimmedTask.isNotEmpty) {
+      var newTask = Task(name: trimmedTask, priority: _priority.index);
+      await box.add(newTask);
+      _textEditingController.clear();
     }
   }
 
-  void _sortTasks() {
-    _taskList.sort(
-      (task1, task2) => task2.priority.index.compareTo(task1.priority.index),
-    );
+  void _onCheckedChanged(Task task, bool? isChecked) async {
+    task.isCompleted = isChecked ?? false;
+    await task.save();
   }
 
-  void _toggleTheme() {
-    setState(() {
-      isLightTheme = !isLightTheme;
-    });
+  void _updatePriority(Task task, Priority newPriority) async {
+    task.priority = newPriority.index;
+    await task.save();
+  }
+
+  void _deleteTask(int id) async {
+    await box.delete(id);
   }
 
   @override
   void dispose() {
     _textEditingController.dispose();
+    Hive.close();
     super.dispose();
   }
 
@@ -115,7 +98,7 @@ class _TaskListScreenState extends State<TaskListScreen> {
             mainAxisAlignment: MainAxisAlignment.start,
             children: <Widget>[
               Padding(
-                padding: EdgeInsets.symmetric(vertical: 20, horizontal: 40),
+                padding: EdgeInsets.symmetric(vertical: 20, horizontal: 20),
                 child: Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   spacing: 20,
@@ -139,48 +122,51 @@ class _TaskListScreenState extends State<TaskListScreen> {
                         );
                       }).toList(),
                     ),
-                    ElevatedButton(
-                      onPressed: () => _addTask(_textEditingController.text),
-                      child: Text('Add'),
-                    ),
+                    ElevatedButton(onPressed: _addTask, child: Text('Add')),
                   ],
                 ),
               ),
               SizedBox(height: 20),
               Expanded(
-                child: ListView.builder(
-                  itemCount: _taskList.length,
-                  itemBuilder: (BuildContext context, int index) {
-                    return ListTile(
-                      leading: Checkbox(
-                        value: _taskList[index].isCompleted,
-                        onChanged: (bool? value) =>
-                            _onCheckedChanged(index, value),
-                      ),
-                      title: Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        spacing: 20,
-                        children: [
-                          Expanded(
-                            child: Text(_taskList[index].name.toString()),
+                child: ValueListenableBuilder(
+                  valueListenable: Hive.box<Task>('taskBox').listenable(),
+                  builder: (context, box, _) {
+                    List<Task> tasks = box.values.toList();
+                    tasks.sort((a, b) => b.priority.compareTo(a.priority));
+                    return ListView.builder(
+                      itemCount: tasks.length,
+                      itemBuilder: (context, index) {
+                        Task? task = tasks[index];
+                        return ListTile(
+                          leading: Checkbox(
+                            value: task.isCompleted,
+                            onChanged: (bool? value) =>
+                                _onCheckedChanged(task, value),
                           ),
-                          DropdownButton<Priority>(
-                            value: _taskList[index].priority,
-                            onChanged: (Priority? newPriority) =>
-                                _updatePriority(index, newPriority),
-                            items: Priority.values.map((Priority priority) {
-                              return DropdownMenuItem(
-                                value: priority,
-                                child: Text(priority.label),
-                              );
-                            }).toList(),
+                          title: Row(
+                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                            spacing: 20,
+                            children: [
+                              Expanded(child: Text(task.name)),
+                              DropdownButton<Priority>(
+                                value: Priority.values[task.priority],
+                                onChanged: (Priority? newPriority) =>
+                                    _updatePriority(task, newPriority!),
+                                items: Priority.values.map((Priority priority) {
+                                  return DropdownMenuItem(
+                                    value: priority,
+                                    child: Text(priority.label),
+                                  );
+                                }).toList(),
+                              ),
+                            ],
                           ),
-                        ],
-                      ),
-                      trailing: IconButton(
-                        onPressed: () => _deleteTask(index),
-                        icon: Icon(Icons.delete),
-                      ),
+                          trailing: IconButton(
+                            onPressed: () => _deleteTask(task.key),
+                            icon: Icon(Icons.delete),
+                          ),
+                        );
+                      },
                     );
                   },
                 ),
